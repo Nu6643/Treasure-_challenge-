@@ -1,1 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treasure Challenge Admin</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #071b3a;
+  color: white;
+  padding: 20px;
+  text-align: center;
+}
+h1 { color: gold; }
+input, button {
+  padding: 12px;
+  margin: 7px;
+  border: none;
+  border-radius: 7px;
+  font-size: 16px;
+}
+button {
+  background: gold;
+  color: #071b3a;
+  font-weight: bold;
+}
+.card {
+  background: #123b68;
+  padding: 15px;
+  margin: 12px 0;
+  border-radius: 10px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #123b68;
+  font-size: 13px;
+}
+th, td {
+  padding: 9px 5px;
+  border: 1px solid #456;
+}
+#dashboard { display: none; }
+</style>
+</head>
+<body>
 
+<h1>💎 Treasure Challenge</h1>
+<h2>Admin Dashboard</h2>
+
+<div id="login">
+  <input id="email" type="email" placeholder="Admin email">
+  <br>
+  <input id="password" type="password" placeholder="Admin password">
+  <br>
+  <button onclick="login()">LOGIN</button>
+  <p id="message"></p>
+</div>
+
+<div id="dashboard">
+  <div class="card">
+    <h3>Total Players</h3>
+    <h2 id="players">0</h2>
+  </div>
+
+  <div class="card">
+    <h3>Total Games Played</h3>
+    <h2 id="games">0</h2>
+  </div>
+
+  <h2>🏆 Leaderboard</h2>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Games</th>
+          <th>Best Score</th>
+        </tr>
+      </thead>
+      <tbody id="leaderboard"></tbody>
+    </table>
+  </div>
+
+  <h2>Player Activity</h2>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Score</th>
+          <th>Date Played</th>
+        </tr>
+      </thead>
+      <tbody id="activity"></tbody>
+    </table>
+  </div>
+
+  <button onclick="loadData()">REFRESH</button>
+  <button onclick="logout()">LOG OUT</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const db = window.supabase.createClient(
+  "https://qeenbsfoowpwlkipulqb.supabase.co",
+  "sb_publishable_VnEGWt6c0gGDuVsDuBoNkg_acRYV1We"
+);
+
+async function login() {
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  const { error } = await db.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    document.getElementById("message").textContent = error.message;
+    return;
+  }
+
+  document.getElementById("login").style.display = "none";
+  document.getElementById("dashboard").style.display = "block";
+  loadData();
+}
+
+async function loadData() {
+  const { data, error } = await db
+    .from("players")
+    .select("*")
+    .order("last_played", { ascending: false });
+
+  if (error) {
+    alert("Could not load players: " + error.message);
+    return;
+  }
+
+  const names = [...new Set(data.map(p => p.username))];
+
+  document.getElementById("players").textContent = names.length;
+  document.getElementById("games").textContent = data.length;
+
+  const summary = {};
+
+  data.forEach(p => {
+    if (!summary[p.username]) {
+      summary[p.username] = {
+        games: 0,
+        best: 0
+      };
+    }
+
+    summary[p.username].games++;
+    summary[p.username].best = Math.max(
+      summary[p.username].best,
+      p.best_score
+    );
+  });
+
+  document.getElementById("leaderboard").innerHTML =
+    Object.entries(summary)
+      .sort((a, b) => b[1].best - a[1].best)
+      .map(([name, info]) => `
+        <tr>
+          <td>${escapeHTML(name)}</td>
+          <td>${info.games}</td>
+          <td>${info.best}</td>
+        </tr>
+      `).join("");
+
+  document.getElementById("activity").innerHTML =
+    data.map(p => `
+      <tr>
+        <td>${escapeHTML(p.username)}</td>
+        <td>${p.best_score}</td>
+        <td>${new Date(p.last_played).toLocaleString()}</td>
+      </tr>
+    `).join("");
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
+}
+
+async function logout() {
+  await db.auth.signOut();
+  location.reload();
+}
+</script>
+
+</body>
+</html>
