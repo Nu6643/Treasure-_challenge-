@@ -1,56 +1,166 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#102b27">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Treasure">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Treasure Challenge</title>
 <style>
-:root{color-scheme:dark;--bg:#0c1d1b;--panel:#17332e;--gold:#ffd66b;--text:#f5f7f2;--muted:#b7c9bf}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:radial-gradient(circle at top,#245044,#0c1d1b 65%);color:var(--text);display:grid;place-items:center;padding:20px}
-main{width:min(100%,520px)}header{text-align:center;margin:8px 0 20px}h1{font-size:clamp(2rem,8vw,3rem);margin:0;color:var(--gold)}header p{margin:6px 0;color:var(--muted)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.stat{background:#17332e;border:1px solid #355b4f;border-radius:16px;padding:12px;text-align:center}.stat small{display:block;color:var(--muted);font-weight:700;letter-spacing:.08em}.stat strong{font-size:1.8rem}
-.card{background:rgba(17,43,37,.94);border:1px solid #355b4f;border-radius:22px;padding:16px;box-shadow:0 18px 50px #0005}.message{text-align:center;min-height:28px;font-weight:650;margin:2px 0 12px}
-#board{height:clamp(260px,48vh,390px);position:relative;overflow:hidden;border-radius:17px;background:radial-gradient(circle at 50% 45%,#2d6b53,#12352e 70%);border:1px solid #477b65;touch-action:manipulation}
-#target{position:absolute;width:70px;height:70px;border:0;border-radius:50%;font-size:40px;background:#fff0b8;box-shadow:0 5px 24px #0008;display:none;align-items:center;justify-content:center;cursor:pointer;animation:pop .18s ease-out}
-@keyframes pop{from{transform:scale(.65)}to{transform:scale(1)}}
-#overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:#071b18a8;font-size:1.35rem;font-weight:800}
-button#start{width:100%;border:0;border-radius:14px;padding:16px;margin-top:14px;background:var(--gold);color:#17231d;font-size:1.05rem;font-weight:850;cursor:pointer}
-.hint{text-align:center;color:var(--muted);font-size:.9rem;margin:12px 0 0}.install{margin-top:12px;text-align:center;color:var(--muted);font-size:.85rem}
+body {
+  font-family: Arial, sans-serif;
+  text-align: center;
+  background: #071b3a;
+  color: white;
+  margin: 0;
+  padding: 25px 15px;
+}
+h1 { color: gold; }
+input, button {
+  padding: 13px;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  margin: 7px;
+}
+button {
+  background: gold;
+  color: #071b3a;
+  font-weight: bold;
+  cursor: pointer;
+}
+#game {
+  display: none;
+  position: relative;
+  height: 350px;
+  background: #123b68;
+  border-radius: 15px;
+  margin-top: 20px;
+  overflow: hidden;
+}
+#diamond {
+  position: absolute;
+  font-size: 45px;
+  cursor: pointer;
+}
+#status { margin-top: 15px; }
 </style>
 </head>
 <body>
-<main>
-<header><h1>💎 Treasure Challenge</h1><p>Catch the gems. Beat your best score.</p></header>
-<section class="stats" aria-label="Game statistics">
-<div class="stat"><small>SCORE</small><strong id="score">0</strong></div>
-<div class="stat"><small>TIME</small><strong id="time">30</strong></div>
-<div class="stat"><small>BEST</small><strong id="best">0</strong></div>
-</section>
-<section class="card">
-<p class="message" id="message" aria-live="polite">Ready to find some treasure?</p>
-<div id="board"><button id="target" aria-label="Catch the diamond">💎</button><div id="overlay">Tap START<br>to begin your adventure</div></div>
-<button id="start">START GAME</button>
-<p class="hint">You have 30 seconds. Tap every diamond you see!</p>
-</section>
-<p class="install">Tip: In Safari, use Share → Add to Home Screen to keep the game on your iPhone.</p>
-</main>
+
+<h1>💎 Treasure Challenge</h1>
+<p>Catch as many diamonds as you can in 30 seconds!</p>
+
+<div id="startScreen">
+  <input id="username" placeholder="Enter your username" maxlength="30">
+  <br>
+  <button onclick="startGame()">START GAME</button>
+</div>
+
+<h2>Score: <span id="score">0</span></h2>
+<h3>Time: <span id="time">30</span>s</h3>
+
+<div id="game">
+  <div id="diamond" onclick="collectDiamond()">💎</div>
+</div>
+
+<p id="status"></p>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
-(()=>{
-const $=id=>document.getElementById(id);
-let score=0,time=30,best=Number(localStorage.getItem('treasureBest')||0),timer=null,playing=false;
-$('best').textContent=best;
-function moveGem(){const b=$('board'),g=$('target');const maxX=Math.max(0,b.clientWidth-g.offsetWidth),maxY=Math.max(0,b.clientHeight-g.offsetHeight);g.style.left=Math.round(Math.random()*maxX)+'px';g.style.top=Math.round(Math.random()*maxY)+'px'}
-function endGame(){playing=false;clearInterval(timer);$('target').style.display='none';$('overlay').style.display='grid';$('overlay').innerHTML=`Time's up!<br>You scored ${score} 💎`;if(score>best){best=score;localStorage.setItem('treasureBest',best);$('best').textContent=best;$('message').textContent='🏆 New personal best! Amazing work!'}else{$('message').textContent='Great effort! Can you beat your best score?'}$('start').textContent='PLAY AGAIN'}
-$('start').addEventListener('click',()=>{clearInterval(timer);score=0;time=30;playing=true;$('score').textContent=score;$('time').textContent=time;$('message').textContent='Go! Catch the diamonds!';$('overlay').style.display='none';$('target').style.display='flex';$('start').textContent='RESTART';moveGem();timer=setInterval(()=>{time--;$('time').textContent=time;if(time<=0)endGame()},1000)});
-$('target').addEventListener('click',()=>{if(!playing)return;score++;$('score').textContent=score;moveGem()});
-window.addEventListener('resize',()=>{if(playing)moveGem()});
-if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-})();
+const SUPABASE_URL = "https://qeenbsfoowpwlkipulqb.supabase.co";
+const SUPABASE_KEY = "sb_publishable_VnEGWt6c0gGDuVsDuBoNkg_acRYV1We";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let score = 0;
+let timeLeft = 30;
+let timer;
+let username = "";
+let playing = false;
+
+function moveDiamond() {
+  const diamond = document.getElementById("diamond");
+  const game = document.getElementById("game");
+
+  const maxX = game.clientWidth - 55;
+  const maxY = game.clientHeight - 55;
+
+  diamond.style.left = Math.random() * maxX + "px";
+  diamond.style.top = Math.random() * maxY + "px";
+}
+
+function startGame() {
+  username = document.getElementById("username").value.trim();
+
+  if (!username) {
+    alert("Please enter your username.");
+    return;
+  }
+
+  score = 0;
+  timeLeft = 30;
+  playing = true;
+
+  document.getElementById("score").textContent = score;
+  document.getElementById("time").textContent = timeLeft;
+  document.getElementById("status").textContent = "";
+  document.getElementById("startScreen").style.display = "none";
+  document.getElementById("game").style.display = "block";
+
+  moveDiamond();
+
+  timer = setInterval(() => {
+    timeLeft--;
+    document.getElementById("time").textContent = timeLeft;
+
+    if (timeLeft <= 0) {
+      endGame();
+    }
+  }, 1000);
+}
+
+function collectDiamond() {
+  if (!playing) return;
+
+  score++;
+  document.getElementById("score").textContent = score;
+  moveDiamond();
+}
+
+async function endGame() {
+  playing = false;
+  clearInterval(timer);
+
+  document.getElementById("game").style.display = "none";
+  document.getElementById("status").textContent =
+    "Game over! Your score is " + score + ". Saving your result...";
+
+  try {
+    const { error } = await db
+      .from("players")
+      .insert([{
+        username: username,
+        games_played: 1,
+        best_score: score,
+        last_played: new Date().toISOString()
+      }]);
+
+    if (error) throw error;
+
+    document.getElementById("status").textContent =
+      "Game over! Score: " + score + ". Your result was saved!";
+  } catch (error) {
+    document.getElementById("status").textContent =
+      "Game over! Score: " + score +
+      ". Saving failed: " + error.message;
+  }
+
+  document.getElementById("startScreen").style.display = "block";
+}
 </script>
-</body></html>
+
+</body>
+</html>
